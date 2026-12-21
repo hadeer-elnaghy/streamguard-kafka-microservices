@@ -42,17 +42,18 @@
       "title": "Consumer Lag by Group & Partition",
       "gridPos": { "h": 9, "w": 12, "x": 0, "y": 6 },
       "targets": [
-        { "expr": "kafka_consumergroup_lag{topic=\"transactions.raw\"}", "legendFormat": "{{consumergroup}} P{{partition}}", "refId": "A" }
+        { "expr": "kafka_consumergroup_lag{topic=~\"transactions\\\\.(raw|approved)\"}", "legendFormat": "{{consumergroup}} ({{topic}}) P{{partition}}", "refId": "A" }
       ]
     },
     {
       "id": 6,
       "type": "timeseries",
-      "title": "Ingestion Rate on transactions.raw (msg/sec)",
+      "title": "Pipeline Throughput: Raw vs Approved vs Fraud Alerts (msg/sec)",
       "gridPos": { "h": 9, "w": 12, "x": 12, "y": 6 },
       "targets": [
         { "expr": "sum(rate(kafka_topic_partition_current_offset{topic=\"transactions.raw\"}[1m]))", "legendFormat": "transactions.raw / sec", "refId": "A" },
-        { "expr": "sum(rate(kafka_topic_partition_current_offset{topic=\"fraud.alerts\"}[1m]))", "legendFormat": "fraud.alerts / sec", "refId": "B" }
+        { "expr": "sum(rate(kafka_topic_partition_current_offset{topic=\"transactions.approved\"}[1m]))", "legendFormat": "transactions.approved / sec", "refId": "B" },
+        { "expr": "sum(rate(kafka_topic_partition_current_offset{topic=\"fraud.alerts\"}[1m]))", "legendFormat": "fraud.alerts (blocked) / sec", "refId": "C" }
       ]
     }
   ]

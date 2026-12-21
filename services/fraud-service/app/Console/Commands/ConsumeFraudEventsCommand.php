@@ -33,21 +33,24 @@ class ConsumeFraudEventsCommand extends Command
             groupId: 'fraud-group',
             topics: [KafkaConfig::transactionsTopic()],
             batchHandler: function (array $batch) use ($redis, $publisher) {
-                $alertsPublished = 0;
+                $queuedMessages = 0;
 
                 foreach ($batch as $item) {
                     $event = $item['envelope'];
                     $p     = $event->payload;
 
-                    if (($p['simulate_poison'] ?? false) === true) {
-                        // Fraud engine ignores synthetic poison flag (ledger-service demonstrates DLT isolation)
-                        continue;
-                    }
-
-                    IdempotencyGuard::runOnce($event, function () use ($event, $p, $redis, $publisher, &$alertsPublished) {
+                    IdempotencyGuard::runOnce($event, function () use ($event, $p, $redis, $publisher, &$queuedMessages) {
                         $accountId = (string) $p['account_id'];
                         $amount    = (int) $p['amount_cents'];
                         $merchant  = (string) ($p['merchant'] ?? 'POS');
+
+                        // Pass synthetic poison-pill demo events through to ledger-service so DLT isolation can be demonstrated
+                        if (($p['simulate_poison'] ?? false) === true) {
+                            $publisher->enqueue(KafkaConfig::approvedTopic(), $accountId, $event);
+                            $queuedMessages++;
+                            return;
+                        }
+
                         $triggered = [];
 
                         // Rule 1: High-Value Spike (>=$5,000)
@@ -55,7 +58,7 @@ class ConsumeFraudEventsCommand extends Command
                             $triggered[] = [
                                 'rule'     => 'HIGH_VALUE_SPIKE',
                                 'severity' => 'CRITICAL',
-                                'details'  => "Single transaction of $" . number_format($amount / 100, 2) . " at {$merchant}",
+                                'details'  => "BLOCKED single transaction of $" . number_format($amount / 100, 2) . " at {$merchant}",
                             ];
                         }
 
@@ -74,44 +77,60 @@ class ConsumeFraudEventsCommand extends Command
                                 $triggered[] = [
                                     'rule'     => 'VELOCITY_SPIKE',
                                     'severity' => 'HIGH',
-                                    'details'  => "{$recentCount} transactions on {$accountId} within " . self::VELOCITY_WINDOW_S . 's window',
+                                    'details'  => "BLOCKED txn #{$recentCount} on {$accountId} within " . self::VELOCITY_WINDOW_S . 's window',
                                 ];
                             }
                         }
 
-                        foreach ($triggered as $alert) {
-                            DB::table('fraud_alerts')->insert([
-                                'event_id'       => $event->eventId,
-                                'account_id'     => $accountId,
-                                'rule'           => $alert['rule'],
-                                'severity'       => $alert['severity'],
-                                'amount_cents'   => $amount,
-                                'details'        => $alert['details'],
-                                'correlation_id' => $event->correlationId,
-                                'created_at'     => now(),
-                                'updated_at'     => now(),
-                            ]);
+                        // GATEKEEPER DECISION:
+                        // - If FRAUDULENT -> emit to fraud.alerts ONLY (NEVER forwarded to transactions.approved / Ledger!)
+                        // - If CLEAN      -> forward to transactions.approved (preserving event_id + account_id key!)
+                        if (!empty($triggered)) {
+                            foreach ($triggered as $alert) {
+                                DB::table('fraud_alerts')->insert([
+                                    'event_id'       => $event->eventId,
+                                    'account_id'     => $accountId,
+                                    'rule'           => $alert['rule'],
+                                    'severity'       => $alert['severity'],
+                                    'amount_cents'   => $amount,
+                                    'details'        => $alert['details'],
+                                    'correlation_id' => $event->correlationId,
+                                    'created_at'     => now(),
+                                    'updated_at'     => now(),
+                                ]);
 
-                            $alertEnvelope = EventEnvelope::create(
-                                eventType: 'fraud.detected',
-                                payload: array_merge($alert, [
-                                    'source_event_id' => $event->eventId,
-                                    'account_id'      => $accountId,
-                                    'amount_cents'    => $amount,
-                                ]),
+                                $alertEnvelope = EventEnvelope::create(
+                                    eventType: 'fraud.detected',
+                                    payload: array_merge($alert, [
+                                        'source_event_id' => $event->eventId,
+                                        'account_id'      => $accountId,
+                                        'amount_cents'    => $amount,
+                                    ]),
+                                    producer: 'fraud-service',
+                                    correlationId: $event->correlationId,
+                                );
+
+                                $publisher->enqueue(KafkaConfig::fraudAlertsTopic(), $accountId, $alertEnvelope);
+                                $queuedMessages++;
+
+                                $this->warn("[🚫] BLOCKED [{$alert['rule']}] account={$accountId}: {$alert['details']}");
+                            }
+                        } else {
+                            $approvedEvent = EventEnvelope::create(
+                                eventType: 'transaction.approved',
+                                payload: $p,
                                 producer: 'fraud-service',
+                                eventId: $event->eventId,
                                 correlationId: $event->correlationId,
                             );
 
-                            $publisher->enqueue(KafkaConfig::fraudAlertsTopic(), $accountId, $alertEnvelope);
-                            $alertsPublished++;
-
-                            $this->warn("[🚨] FRAUD ALERT [{$alert['rule']}] account={$accountId}: {$alert['details']}");
+                            $publisher->enqueue(KafkaConfig::approvedTopic(), $accountId, $approvedEvent);
+                            $queuedMessages++;
                         }
                     });
                 }
 
-                if ($alertsPublished > 0) {
+                if ($queuedMessages > 0) {
                     $publisher->flush(5000);
                 }
             },

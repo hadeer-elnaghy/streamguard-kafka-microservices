@@ -17,7 +17,7 @@ Write-Host "4. Time-Traveling: Resetting Kafka consumer group 'ledger-group' off
 for ($attempt = 1; $attempt -le 10; $attempt++) {
     $resetOut = docker exec streamguard-kafka /opt/kafka/bin/kafka-consumer-groups.sh `
       --bootstrap-server kafka:29092 --group ledger-group `
-      --topic transactions.raw --reset-offsets --to-earliest --execute 2>&1 | Out-String
+      --topic transactions.approved --reset-offsets --to-earliest --execute 2>&1 | Out-String
     if ($resetOut -notmatch "Error: Assignments can only be reset") {
         Write-Host $resetOut
         break

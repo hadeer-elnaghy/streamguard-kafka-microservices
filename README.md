@@ -4,7 +4,7 @@ A production-grade, event-streaming microservices platform built with **Laravel 
 
 Built as the **Apache Kafka companion** to [OrderFlow (RabbitMQ)](../orderflow-platform), demonstrating when and how to architect high-throughput partitioned event streaming in Laravel:
 - **Keyed Partitioning (`key = account_id`)** across 6 partitions for strict chronological per-account balance ordering
-- **Independent Consumer Groups (`fraud-group` & `ledger-group`)** reading the exact same immutable stream simultaneously
+- **Chained Preventive Fraud Pipeline**: `transactions.raw` → Fraud Gatekeeper (`fraud-group` + Redis 10s sliding window) → clean events flow to **`transactions.approved`** → Ledger (`ledger-group`), while fraudulent transactions are **blocked** and routed only to **`fraud.alerts`** (never touching account balances!)
 - **Producer Durability & Throughput** (`enable.idempotence=true`, `acks=all`, `linger.ms=10`, `batch.size=65536`, `compression.type=lz4`)
 - **High-Throughput Batch Consumers** (micro-batches of 50 → 1 atomic MySQL transaction + bulk upserts + 1 manual offset commit)
 - **Real-Time Fraud Velocity Detection** using Redis Sorted Sets (`ZADD` / `ZREMRANGEBYSCORE`) 10-second sliding windows
@@ -25,23 +25,27 @@ sequenceDiagram
     autonumber
     actor Client as POS / Client
     participant Ingest as Ingestion Service (:8201)
-    participant Kafka as Kafka (transactions.raw, 6P)
-    participant Fraud as Fraud Engine (fraud-group + Redis)
+    participant Raw as Kafka: transactions.raw (6P)
+    participant Fraud as Fraud Gatekeeper (fraud-group + Redis)
+    participant Approved as Kafka: transactions.approved (6P)
     participant Ledger as Ledger Service (ledger-group)
 
     Client->>Ingest: POST /api/transactions (account_id, amount)
     Note over Ingest: DB TX: save transaction + outbox row
     Ingest-->>Client: 201 Created
-    Ingest->>Kafka: Publish keyed batch (key=account_id, acks=all, LZ4)
+    Ingest->>Raw: Publish keyed batch (key=account_id, acks=all, LZ4)
 
-    par Independent Consumer Group #1
-        Kafka->>Fraud: Deliver batch (group=fraud-group)
-        Note over Fraud: Redis 10s sliding window + >=$5,000 check
-        Fraud->>Kafka: Emit fraud.detected -> topic: fraud.alerts
-    and Independent Consumer Group #2
-        Kafka->>Ledger: Deliver batch (group=ledger-group)
+    Raw->>Fraud: Deliver batch (group=fraud-group)
+    Note over Fraud: Check Redis 10s velocity + >=$5,000 rules
+
+    alt Clean Transaction
+        Fraud->>Approved: Forward to transactions.approved (same key=account_id)
+        Approved->>Ledger: Deliver batch (group=ledger-group)
         Note over Ledger: Inbox dedupe + bulk balance upsert (1 TX)
-        Ledger->>Kafka: Manual commit offset (1 commit / batch)
+        Ledger->>Approved: Manual commit offset (1 commit / batch)
+    else Fraud Detected (Blocked!)
+        Fraud->>Fraud: Save alert in fraud_db & emit to topic: fraud.alerts
+        Note over Ledger: NEVER receives blocked transaction -> balance safe!
     end
 ```
 
@@ -51,9 +55,10 @@ sequenceDiagram
 
 | Topic | Partitions | Key | Producers | Consumer Groups |
 |---|---|---|---|---|
-| `transactions.raw` | `6` | `account_id` | `ingestion-outbox` | `fraud-group` (Fraud Service), `ledger-group` (Ledger Service) |
-| `fraud.alerts` | `3` | `account_id` | `fraud-worker` | Downstream alerting / Kafka UI inspection |
-| `transactions.dlt` | `3` | `account_id` | `ledger-worker` (on poison pills) | Manual inspection + `php artisan dlt:replay` |
+| `transactions.raw` | `6` | `account_id` | `ingestion-outbox` | `fraud-group` (Preventive Fraud Gatekeeper) |
+| `transactions.approved` | `6` | `account_id` | `fraud-worker` (clean txns only) | `ledger-group` (Batch Ledger Projection + Offset Replay) |
+| `fraud.alerts` | `3` | `account_id` | `fraud-worker` (blocked txns) | Downstream risk alerting / Kafka UI inspection |
+| `transactions.dlt` | `3` | `account_id` | `ledger-worker` (poison pills) | Manual inspection + `php artisan dlt:replay` |
 
 ---
 

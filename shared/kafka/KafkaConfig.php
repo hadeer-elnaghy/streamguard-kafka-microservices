@@ -14,6 +14,11 @@ final class KafkaConfig
         return (string) env('KAFKA_TOPIC_TRANSACTIONS', 'transactions.raw');
     }
 
+    public static function approvedTopic(): string
+    {
+        return (string) env('KAFKA_TOPIC_APPROVED', 'transactions.approved');
+    }
+
     public static function fraudAlertsTopic(): string
     {
         return (string) env('KAFKA_TOPIC_ALERTS', 'fraud.alerts');

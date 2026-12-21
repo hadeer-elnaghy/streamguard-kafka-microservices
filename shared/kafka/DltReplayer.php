@@ -45,7 +45,7 @@ final class DltReplayer
                 ];
 
                 if ($replay) {
-                    $publisher->publish(KafkaConfig::transactionsTopic(), (string) ($msg->key ?? 'unknown'), $envelope);
+                    $publisher->publish(KafkaConfig::approvedTopic(), (string) ($msg->key ?? 'unknown'), $envelope);
                     $consumer->commit($msg);
                 }
             }

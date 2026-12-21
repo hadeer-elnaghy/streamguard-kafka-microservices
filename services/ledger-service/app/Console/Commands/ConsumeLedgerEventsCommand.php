@@ -19,7 +19,7 @@ class ConsumeLedgerEventsCommand extends Command
 
         $consumer->consume(
             groupId: 'ledger-group',
-            topics: [KafkaConfig::transactionsTopic()],
+            topics: [KafkaConfig::approvedTopic()],
             batchHandler: function (array $batch) {
                 $t0 = microtime(true);
 
