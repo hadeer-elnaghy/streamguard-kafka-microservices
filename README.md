@@ -59,7 +59,7 @@ sequenceDiagram
 
 ## Quick Start (2 Steps)
 
-### 1. Generate Local Secrets (`.env` files — never committed to Git)
+### 1. Generate Local Secrets (`.env` files)
 **Windows (PowerShell):**
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
