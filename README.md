@@ -2,7 +2,7 @@
 
 A production-grade, event-streaming microservices platform built with **Laravel 12 (PHP 8.3 + `ext-rdkafka`)**, **Apache Kafka (KRaft mode — no Zookeeper)**, **Redis**, **MySQL 8**, **Docker Compose**, **Kafka Exporter**, **Prometheus**, and **Grafana**.
 
-Built as the **Apache Kafka companion** to [OrderFlow (RabbitMQ)](../orderflow-platform), demonstrating when and how to architect high-throughput partitioned event streaming in Laravel:
+Built as the **Apache Kafka companion** to **OrderFlow (RabbitMQ)**, demonstrating when and how to architect high-throughput partitioned event streaming in Laravel:
 - **Keyed Partitioning (`key = account_id`)** across 6 partitions for strict chronological per-account balance ordering
 - **Chained Preventive Fraud Pipeline**: `transactions.raw` → Fraud Gatekeeper (`fraud-group` + Redis 10s sliding window) → clean events flow to **`transactions.approved`** → Ledger (`ledger-group`), while fraudulent transactions are **blocked** and routed only to **`fraud.alerts`** (never touching account balances!)
 - **Producer Durability & Throughput** (`enable.idempotence=true`, `acks=all`, `linger.ms=10`, `batch.size=65536`, `compression.type=lz4`)
@@ -80,7 +80,7 @@ docker compose build ingestion-api
 docker compose up -d --no-build
 ```
 
-All 3 MySQL databases (`ingest_db`, `fraud_db`, `ledger_db`) auto-migrate and all 3 Kafka topics auto-create on startup.
+All 3 MySQL databases (`ingest_db`, `fraud_db`, `ledger_db`) auto-migrate and all 4 Kafka topics auto-create on startup.
 
 ### Endpoints & Dashboards
 | Service | URL | Notes |
@@ -102,17 +102,17 @@ powershell -ExecutionPolicy Bypass -File .\scripts\demo-ordered-burst.ps1
 ```
 Ingests 100 keyed deposits/withdrawals across 5 accounts, relays in LZ4 batches, and verifies bulk balance projections.
 
-### 2. Real-Time Fraud Detection (Redis Sliding Window + High-Value Spike)
+### 2. Preventive Fraud Gatekeeper (Blocks Fraud BEFORE Ledger!)
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\demo-fraud-detection.ps1
 ```
-Fires 4 rapid withdrawals within 10s + one \$7,500 wire transfer on `acc-vip` → triggers both `VELOCITY_SPIKE` and `HIGH_VALUE_SPIKE` alerts and publishes to `fraud.alerts`.
+Fires 4 rapid \$150 withdrawals within 10s + one \$7,500 wire on a fresh VIP account → Fraud Gatekeeper **blocks** the 4th withdrawal (`VELOCITY_SPIKE`) and the \$7,500 wire (`HIGH_VALUE_SPIKE`), emits them to `fraud.alerts`, and proves **only the 3 clean withdrawals (`-45000` cents) ever reach `account_ledgers`**.
 
 ### 3. Time-Travel Disaster Recovery (Wipe DB → Replay From Offset 0!)
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\demo-time-travel-replay.ps1
 ```
-Stops `ledger-worker`, wipes `account_ledgers` and `processed_events`, resets `ledger-group` offsets to `--to-earliest`, restarts the worker, and proves **100% exact balances are reconstructed from Kafka's commit log**.
+Stops `ledger-worker`, wipes `account_ledgers` and `processed_events`, resets `ledger-group` offsets on `transactions.approved` to `--to-earliest`, restarts the worker, and proves **100% exact balances are reconstructed from Kafka's commit log**.
 
 ### 4. Non-Blocking Poison Pill Isolation & DLT Replay
 ```powershell
