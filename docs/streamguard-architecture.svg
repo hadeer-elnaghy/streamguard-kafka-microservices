@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif">
+  <defs>
+    <pattern id="dotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#CBD5E1" opacity="0.6"/>
+    </pattern>
+    <filter id="cardShadow" x="-8%" y="-8%" width="116%" height="122%">
+      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#0F172A" flood-opacity="0.07"/>
+    </filter>
+    <filter id="heroShadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="8" stdDeviation="14" flood-color="#4F46E5" flood-opacity="0.16"/>
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#64748B"/>
+    </marker>
+    <marker id="arrowRed" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#DC2626"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1280" height="720" fill="#F8FAFC"/>
+  <rect width="1280" height="720" fill="url(#dotGrid)"/>
+
+  <!-- Header -->
+  <text x="64" y="76" font-size="32" font-weight="800" fill="#0F172A" letter-spacing="-0.5">StreamGuard — Real-Time Fintech Event Streaming</text>
+  <text x="64" y="106" font-size="16" font-weight="500" fill="#64748B">Laravel 12  •  Apache Kafka (KRaft)  •  Redis  •  MySQL 8  •  Prometheus &amp; Grafana</text>
+  <line x1="64" y1="128" x2="1216" y2="128" stroke="#E2E8F0" stroke-width="1.5"/>
+
+  <!-- LEFT: Client Pill -->
+  <g filter="url(#cardShadow)">
+    <rect x="122" y="196" width="144" height="42" rx="21" fill="#E2E8F0" stroke="#CBD5E1" stroke-width="1.2"/>
+    <text x="194" y="222" text-anchor="middle" font-size="14" font-weight="700" fill="#1E293B">POS / Clients</text>
+  </g>
+
+  <!-- Arrow Client -> Ingestion -->
+  <line x1="194" y1="238" x2="194" y2="336" stroke="#64748B" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="116" y="272" width="156" height="28" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="194" y="290" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">POST /api/transactions</text>
+
+  <!-- LEFT: Ingestion Service Card -->
+  <g filter="url(#cardShadow)">
+    <rect x="64" y="344" width="260" height="92" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+    <path d="M 78 344 L 70 344 Q 64 344 64 358 L 64 422 Q 64 436 70 436 L 78 436 Z" fill="#2563EB"/>
+    <text x="92" y="382" font-size="18" font-weight="700" fill="#0F172A">Ingestion Service</text>
+    <text x="92" y="408" font-size="13" fill="#64748B">ingest_db • Transactional Outbox</text>
+  </g>
+
+  <!-- Arrow Ingestion -> Kafka -->
+  <line x1="324" y1="390" x2="498" y2="390" stroke="#64748B" stroke-width="2.2" marker-end="url(#arrow)"/>
+  <rect x="338" y="362" width="148" height="26" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="412" y="379" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">key = account_id</text>
+  <text x="412" y="410" text-anchor="middle" font-size="11.5" font-weight="500" fill="#64748B">acks=all • idempotent • LZ4</text>
+
+  <!-- CENTER HERO: Apache Kafka (KRaft) -->
+  <g filter="url(#heroShadow)">
+    <rect x="506" y="328" width="256" height="124" rx="16" fill="#FFFFFF" stroke="#4F46E5" stroke-width="2.5"/>
+    <rect x="528" y="346" width="154" height="24" rx="12" fill="#4F46E5"/>
+    <text x="605" y="362" text-anchor="middle" font-size="11" font-weight="700" fill="#FFFFFF" letter-spacing="0.5">EVENT STREAMING LOG</text>
+    <text x="528" y="400" font-size="21" font-weight="800" fill="#0F172A">Apache Kafka (KRaft)</text>
+    <text x="528" y="426" font-size="13" font-weight="600" fill="#475569">transactions.raw (6 Partitions)</text>
+  </g>
+
+  <!-- Orthogonal Arrows Kafka -> Right Services -->
+  <!-- Top: Kafka -> Fraud Detection -->
+  <path d="M 634 328 L 634 236 L 910 236" fill="none" stroke="#64748B" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="688" y="222" width="166" height="28" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="771" y="240" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">Group #1: fraud-group</text>
+
+  <!-- Middle: Kafka -> Ledger Service -->
+  <line x1="762" y1="390" x2="910" y2="390" stroke="#64748B" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="768" y="362" width="136" height="26" rx="6" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1"/>
+  <text x="836" y="379" text-anchor="middle" font-size="12" font-weight="600" fill="#334155">Group #2: ledger</text>
+
+  <!-- Bottom: Kafka / Ledger -> DLT -->
+  <path d="M 634 452 L 634 522 L 910 522" fill="none" stroke="#DC2626" stroke-width="2" stroke-dasharray="6,5" marker-end="url(#arrowRed)"/>
+  <rect x="688" y="508" width="166" height="28" rx="6" fill="#FEF2F2" stroke="#FECACA" stroke-width="1"/>
+  <text x="771" y="526" text-anchor="middle" font-size="12" font-weight="600" fill="#B91C1C">Poison Pill Isolation</text>
+
+  <!-- RIGHT TOP: Fraud Detection Card -->
+  <g filter="url(#cardShadow)">
+    <rect x="918" y="186" width="298" height="100" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+    <path d="M 932 186 L 924 186 Q 918 186 918 200 L 918 272 Q 918 286 924 286 L 932 286 Z" fill="#D97706"/>
+    <text x="946" y="220" font-size="18" font-weight="700" fill="#0F172A">Fraud Detection Engine</text>
+    <text x="946" y="244" font-size="13" fill="#64748B">Redis 10s Window • &gt;$5k Spike Rules</text>
+    <rect x="946" y="255" width="170" height="22" rx="5" fill="#FEF3C7"/>
+    <text x="1031" y="270" text-anchor="middle" font-size="11.5" font-weight="700" fill="#92400E">Emits -> topic: fraud.alerts</text>
+  </g>
+
+  <!-- RIGHT MIDDLE: Account Ledger Card -->
+  <g filter="url(#cardShadow)">
+    <rect x="918" y="340" width="298" height="100" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+    <path d="M 932 340 L 924 340 Q 918 340 918 354 L 918 426 Q 918 440 924 440 L 932 440 Z" fill="#059669"/>
+    <text x="946" y="376" font-size="18" font-weight="700" fill="#0F172A">Account Ledger Service</text>
+    <text x="946" y="400" font-size="13" fill="#64748B">ledger_db • Batch Upsert + Inbox</text>
+    <text x="946" y="422" font-size="12" font-weight="600" fill="#047857">Manual commit • Offset-0 Replayable</text>
+  </g>
+
+  <!-- RIGHT BOTTOM: Dead Letter Topic Card -->
+  <g filter="url(#cardShadow)">
+    <rect x="918" y="476" width="298" height="90" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2"/>
+    <path d="M 932 476 L 924 476 Q 918 476 918 490 L 918 552 Q 918 566 924 566 L 932 566 Z" fill="#DC2626"/>
+    <text x="946" y="512" font-size="18" font-weight="700" fill="#0F172A">Dead Letter Topic (DLT)</text>
+    <text x="946" y="538" font-size="13" fill="#64748B">transactions.dlt • artisan dlt:replay</text>
+  </g>
+
+  <!-- BOTTOM FOOTER: 3 Feature Cards -->
+  <g filter="url(#cardShadow)">
+    <rect x="64" y="608" width="366" height="76" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
+    <circle cx="100" cy="646" r="18" fill="#EEF2FF"/>
+    <text x="100" y="652" text-anchor="middle" font-size="16" font-weight="800" fill="#4F46E5">#</text>
+    <text x="132" y="638" font-size="15" font-weight="700" fill="#0F172A">Per-Account Ordering</text>
+    <text x="132" y="660" font-size="12.5" fill="#64748B">Keyed partitions keep balances exact</text>
+  </g>
+
+  <g filter="url(#cardShadow)">
+    <rect x="457" y="608" width="366" height="76" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
+    <circle cx="493" cy="646" r="18" fill="#ECFDF5"/>
+    <text x="493" y="652" text-anchor="middle" font-size="16" font-weight="800" fill="#059669">↺</text>
+    <text x="525" y="638" font-size="15" font-weight="700" fill="#0F172A">Time-Travel Offset Replay</text>
+    <text x="525" y="660" font-size="12.5" fill="#64748B">Reset to offset 0 to rebuild wiped DB</text>
+  </g>
+
+  <g filter="url(#cardShadow)">
+    <rect x="850" y="608" width="366" height="76" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
+    <circle cx="886" cy="646" r="18" fill="#FFFBEB"/>
+    <text x="886" y="652" text-anchor="middle" font-size="16" font-weight="800" fill="#D97706">◎</text>
+    <text x="918" y="638" font-size="15" font-weight="700" fill="#0F172A">Consumer Lag Observability</text>
+    <text x="918" y="660" font-size="12.5" fill="#64748B">Kafka Exporter + Prometheus + Grafana</text>
+  </g>
+</svg>

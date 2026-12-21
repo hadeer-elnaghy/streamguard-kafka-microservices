@@ -1,0 +1,16 @@
+# Environment & Secrets (NEVER commit real .env files!)
+.env
+services/*/.env
+
+# Dependencies & Caches
+/services/*/vendor/
+/services/*/storage/logs/*.log
+/services/*/storage/framework/cache/*
+/services/*/storage/framework/sessions/*
+/services/*/storage/framework/views/*
+/services/*/bootstrap/cache/*.php
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/

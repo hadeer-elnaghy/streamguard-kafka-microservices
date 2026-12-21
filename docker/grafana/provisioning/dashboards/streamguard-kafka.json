@@ -1,0 +1,59 @@
+{
+  "id": null,
+  "uid": "streamguard-kafka",
+  "title": "StreamGuard — Apache Kafka Consumer Lag & Throughput",
+  "tags": ["kafka", "streamguard", "fintech"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Total Consumer Lag (ledger-group)",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
+      "targets": [{ "expr": "sum(kafka_consumergroup_lag{consumergroup=\"ledger-group\"}) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Total Consumer Lag (fraud-group)",
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
+      "targets": [{ "expr": "sum(kafka_consumergroup_lag{consumergroup=\"fraud-group\"}) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Total Events in transactions.raw",
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 0 },
+      "targets": [{ "expr": "sum(kafka_topic_partition_current_offset{topic=\"transactions.raw\"}) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Dead Letter Topic (transactions.dlt)",
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 0 },
+      "targets": [{ "expr": "sum(kafka_topic_partition_current_offset{topic=\"transactions.dlt\"}) or vector(0)", "refId": "A" }]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Consumer Lag by Group & Partition",
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 6 },
+      "targets": [
+        { "expr": "kafka_consumergroup_lag{topic=\"transactions.raw\"}", "legendFormat": "{{consumergroup}} P{{partition}}", "refId": "A" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Ingestion Rate on transactions.raw (msg/sec)",
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 6 },
+      "targets": [
+        { "expr": "sum(rate(kafka_topic_partition_current_offset{topic=\"transactions.raw\"}[1m]))", "legendFormat": "transactions.raw / sec", "refId": "A" },
+        { "expr": "sum(rate(kafka_topic_partition_current_offset{topic=\"fraud.alerts\"}[1m]))", "legendFormat": "fraud.alerts / sec", "refId": "B" }
+      ]
+    }
+  ]
+}
