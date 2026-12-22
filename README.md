@@ -123,3 +123,15 @@ Invoke-RestMethod -Method Post -Uri "http://localhost:8201/api/transactions" `
 # Inspect dead-lettered message with original partition/offset/error headers:
 docker exec streamguard-ingestion-api php artisan dlt:replay --inspect
 ```
+
+---
+
+## Local Dev vs. Production Configuration
+
+| Concern | This Local Docker Setup | Production Cluster Deployment |
+|---|---|---|
+| **Kafka Cluster & Replication** | Single KRaft broker (`RF=1`, `MIN_ISR=1`) | 3+ brokers with dedicated KRaft controllers (`RF=3`, `min.insync.replicas=2`) |
+| **Transport Security** | `PLAINTEXT` listeners on isolated Docker network | `SASL_SSL` / mTLS encryption + per-service Kafka ACLs |
+| **Worker Scaling** | 1 replica per worker (`6` partitions ready for scale) | Horizontal pod autoscaling (HPA) on Consumer Lag up to `6` replicas (even `1/2/3/6` split) |
+| **Outbox Delivery** | Polling `outbox:relay` worker (`200` row batches) | **Debezium CDC** streaming MySQL `binlog` directly into Kafka with zero polling load |
+| **Secrets & Rebalance** | Gitignored `.env` via `setup.ps1`, `rebalance_delay=0ms` | Cloud Secret Manager / Vault, `KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS=3000` |
